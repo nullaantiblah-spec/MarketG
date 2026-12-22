@@ -1,0 +1,114 @@
+# MarketG - specifica del progetto
+app:
+  nome: MarketG
+  descrizione: Cerca supermercati su Google Maps e scopri i migliori
+  lingua: it
+  piattaforme: [android, ios, web]
+
+tema:
+  modalita_predefinita: sistema   # sistema | chiara | scura
+  interruttore_utente: true
+  chiara:
+    primario: "#29B6F6"          # azzurro
+    sfondo: "#F5FBFF"
+    superficie: "#FFFFFF"
+    testo: "#102027"
+    testo_su_primario: "#00263A"
+  scura:
+    primario: "#4FC3F7"
+    sfondo: "#0D1B24"
+    superficie: "#162833"
+    testo: "#EAF6FC"
+    testo_su_primario: "#00263A"
+
+servizi:
+  google_maps:
+    api: [Maps SDK, Places API]
+    chiave_api: "${GOOGLE_MAPS_API_KEY}"   # non scrivere qui la chiave vera
+  backend:
+    fornitore: firebase
+    accesso: Authentication
+    database: Firestore
+    foto: Cloud Storage
+
+ruoli:
+  creatore:
+    identificazione: "uid == CREATORE_UID"
+    permessi: [leggere, aggiungere, modificare, eliminare, caricare_foto]
+  visitatore:
+    accesso_richiesto: false
+    permessi: [leggere, cercare]
+
+dati:
+  supermercati:
+    nome: testo
+    indirizzo: testo
+    place_id: testo              # identificativo di Google Maps
+    posizione: coordinate
+    foto: lista_url              # solo foto caricate dal creatore
+    descrizione: testo
+    migliore: booleano           # se vero, compare nel feed
+
+schermate:
+  - id: feed
+    titolo: I migliori
+    contenuto:
+      sorgente: supermercati
+      filtro: "migliore == true"
+      ordine: casuale            # rimescolato a ogni apertura
+      aggiornamento: trascina_verso_il_basso
+      scheda: [foto, nome, indirizzo]
+    azioni_creatore: [aggiungi, modifica, rimuovi_dal_feed]
+
+  - id: cerca
+    titolo: Cerca
+    contenuto:
+      barra_ricerca: Google Places
+      tipo_luogo: supermarket
+      mappa: true
+      risultato: apre_dettaglio
+    azioni_creatore: [aggiungi_supermercato]
+
+  - id: dettaglio
+    contenuto: [galleria_foto, nome, descrizione, mappa]
+    pulsanti:
+      - apri_in_google_maps
+    azioni_creatore: [modifica, carica_foto, elimina]
+
+  - id: impostazioni
+    titolo: Impostazioni
+    contenuto: [interruttore_chiaro_scuro, accesso_creatore]
+
+navigazione:
+  barra_inferiore: [feed, cerca, impostazioni]
+
+regole_interfaccia:
+  azioni_creatore:
+    visibili_se: "utente.uid == CREATORE_UID"
+    altrimenti: non_mostrare     # nessun pulsante per gli altri
+
+# Protezione reale: da copiare nelle regole di Firebase.
+# Nascondere i pulsanti da solo non basta.
+sicurezza:
+  firestore_rules: |
+    rules_version = '2';
+    service cloud.firestore {
+      match /databases/{database}/documents {
+        match /supermercati/{id} {
+          allow read: if true;
+          allow write: if request.auth != null
+                       && request.auth.uid == "CREATORE_UID";
+        }
+      }
+    }
+  storage_rules: |
+    rules_version = '2';
+    service firebase.storage {
+      match /b/{bucket}/o {
+        match /supermercati/{file=**} {
+          allow read: if true;
+          allow write: if request.auth != null
+                       && request.auth.uid == "CREATORE_UID";
+        }
+      }
+    }
